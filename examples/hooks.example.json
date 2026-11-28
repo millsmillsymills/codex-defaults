@@ -1,0 +1,17 @@
+{
+  "description": "Optional narrow preflight for direct destructive Git commands",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "root=$(git rev-parse --show-toplevel) || exit 2; exec python3 \"$root/.codex/hooks/git_guard.py\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
