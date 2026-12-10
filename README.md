@@ -27,6 +27,19 @@ wrappers, Git global options, aliases, composite commands, other tool or
 execution paths, or changes outside Codex. A failed or untrusted hook may not
 block execution. Use sandbox controls and repository protections for policy.
 
+## Optional verification for agent-proposed Git changes
+
+Record the proposal's base and head, and confirm the destination checkout and
+its current head. For a conflict, inspect the raw diff against both parents
+and run a check for the behavior the resolution must preserve. A syntax-aware
+diff can help you navigate the changes. When applying a reviewed proposal,
+check the actual destination diff and compare unrelated staged, unstaged, and
+untracked changes with their pre-apply state. If the destination changed in a
+path the proposal affects, stop and review the proposal against that state.
+
+Run the [disposable Git example](examples/verify-git-proposal.md) with Git
+and Python to try both outcomes and verify that local edits survive.
+
 ## Validate without Codex or a provider
 
 With Python 3.11+, Git, and a POSIX shell:
