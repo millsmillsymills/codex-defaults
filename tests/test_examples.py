@@ -53,12 +53,42 @@ class DefaultsTests(unittest.TestCase):
                 result = self.run_guard(payload(cmd))
                 self.assertEqual((result.stdout, result.stderr), (b"", b""))
 
-    def test_malformed_input_denies_without_echoing(self):
-        for raw in [b"not JSON", b"[]", b"x" * 65537, payload(None),
-                    payload("git reset --hard '"), payload("git\x00 status"),
-                    payload("git status", None)]:
+    def test_hook_input_byte_limit(self):
+        limit = 65_536
+        request = payload("git status")
+        at_limit = request + b" " * (limit - len(request))
+
+        for raw in (at_limit[:-1], at_limit):
             with self.subTest(size=len(raw)):
-                self.assert_denies(self.run_guard(raw))
+                result = self.run_guard(raw)
+                self.assertEqual((result.stdout, result.stderr), (b"", b""))
+
+        self.assert_denies(self.run_guard(at_limit + b" "))
+
+    def test_malformed_input_denies_without_echoing(self):
+        marker = b"synthetic-do-not-log"
+        cases = {
+            "empty input": b"",
+            "invalid JSON": b'{"tool_input": "' + marker,
+            "invalid encoding": b"\xff",
+            "non-object JSON": b"[]",
+            "missing event": b'{"tool_name":"Bash","tool_input":{"command":"git status"}}',
+            "wrong event": payload("git status").replace(b"PreToolUse", b"PostToolUse"),
+            "null tool name": payload("git status", None),
+            "empty tool name": payload("git status", ""),
+            "non-object tool input": (
+                b'{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":["'
+                + marker + b'"]}'
+            ),
+            "null command": payload(None),
+            "unclosed quote": payload("git status '"),
+            "null byte in command": payload("git\x00 status"),
+        }
+        for name, raw in cases.items():
+            with self.subTest(name=name):
+                result = self.run_guard(raw)
+                self.assert_denies(result)
+                self.assertNotIn(marker, result.stdout)
 
     def test_other_tool_type_is_not_interpreted_as_shell(self):
         result = self.run_guard(payload("git reset --hard", "apply_patch"))
