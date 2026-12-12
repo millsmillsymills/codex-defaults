@@ -30,6 +30,7 @@ def git(repo, *args):
         cwd=repo,
         env=git_environment(repo),
         capture_output=True,
+        check=False,
         timeout=5,
     )
     if result.returncode:
@@ -47,9 +48,11 @@ def check_distribution(repo):
     if not (repo / os.fsdecode(index)).is_file():
         raise RuntimeError("Cannot check tracked paths without the Git index")
 
+    # A tag named HEAD can otherwise stand in for an unborn branch.
+    head = git(repo, "show-ref", "--head", "--verify", "--hash", "HEAD").decode("ascii").strip()
     for view, paths in (
         ("index", git(repo, "ls-files", "--cached", "-z")),
-        ("HEAD", git(repo, "ls-tree", "-z", "--name-only", "HEAD")),
+        ("HEAD", git(repo, "ls-tree", "-z", "--name-only", head + "^{commit}")),
     ):
         if any(path.partition(b"/")[0].lower() == b".codex" for path in paths.split(b"\0")):
             raise AssertionError(f"Remove tracked .codex configuration from {view}")

@@ -61,6 +61,20 @@ class DistributionTests(unittest.TestCase):
 
     def test_missing_head_does_not_certify_the_index(self):
         git(self.repo, "symbolic-ref", "HEAD", "refs/heads/unborn")
+        with self.assertRaisesRegex(RuntimeError, "show-ref"):
+            check_distribution(self.repo)
+
+    def test_tag_cannot_substitute_for_unborn_head(self):
+        git(self.repo, "update-ref", "refs/tags/HEAD", "HEAD")
+        git(self.repo, "symbolic-ref", "HEAD", "refs/heads/unborn")
+        with self.assertRaisesRegex(RuntimeError, "show-ref"):
+            check_distribution(self.repo)
+
+    def test_detached_head_must_identify_a_commit(self):
+        git(self.repo, "switch", "--quiet", "--detach", "HEAD")
+        check_distribution(self.repo)
+        tree = git(self.repo, "rev-parse", "HEAD^{tree}")
+        (self.repo / ".git/HEAD").write_bytes(tree)
         with self.assertRaisesRegex(RuntimeError, "ls-tree"):
             check_distribution(self.repo)
 
