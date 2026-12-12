@@ -1,32 +1,92 @@
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import tomllib
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 GUARD = ROOT / "hooks/git_guard.py"
 
 
+def git_environment(repo):
+    return {
+        "PATH": os.pathsep.join((str(Path(sys.executable).parent), os.environ["PATH"])),
+        "GIT_CEILING_DIRECTORIES": str(repo.parent),
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_ALLOW_PROTOCOL": "",
+        "GIT_NO_LAZY_FETCH": "1",
+        "GIT_NO_REPLACE_OBJECTS": "1",
+        "GIT_OPTIONAL_LOCKS": "0",
+    }
+
+
+def git(repo, *args):
+    result = subprocess.run(
+        ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", *args],
+        cwd=repo,
+        env=git_environment(repo),
+        capture_output=True,
+        timeout=5,
+    )
+    if result.returncode:
+        raise RuntimeError(f"Git {args[0]} failed in {repo}. Check the checkout and Git metadata.")
+    return result.stdout
+
+
+def check_distribution(repo):
+    """Reject a tracked .codex root, including links and files missing from disk."""
+    root = git(repo, "rev-parse", "--show-toplevel").removesuffix(b"\n")
+    if Path(os.fsdecode(root)) != repo.resolve():
+        raise RuntimeError("Run the examples from their own Git checkout")
+    # Git silently treats a missing index as empty, including in a linked worktree.
+    index = git(repo, "rev-parse", "--git-path", "index").removesuffix(b"\n")
+    if not (repo / os.fsdecode(index)).is_file():
+        raise RuntimeError("Cannot check tracked paths without the Git index")
+
+    for view, paths in (
+        ("index", git(repo, "ls-files", "--cached", "-z")),
+        ("HEAD", git(repo, "ls-tree", "-z", "--name-only", "HEAD")),
+    ):
+        if any(path.partition(b"/")[0].lower() == b".codex" for path in paths.split(b"\0")):
+            raise AssertionError(f"Remove tracked .codex configuration from {view}")
+
+
 def payload(command, tool_name="Bash"):
-    return json.dumps({"hook_event_name": "PreToolUse", "tool_name": tool_name,
-                       "tool_input": {"command": command}}).encode()
+    return json.dumps(
+        {
+            "hook_event_name": "PreToolUse",
+            "tool_name": tool_name,
+            "tool_input": {"command": command},
+        }
+    ).encode()
 
 
 class DefaultsTests(unittest.TestCase):
     def test_public_config_is_minimal_and_offline(self):
         config = tomllib.loads((ROOT / "config.example.toml").read_text())
-        self.assertEqual(config, {"approval_policy": "on-request",
-                                  "sandbox_mode": "workspace-write",
-                                  "sandbox_workspace_write": {"network_access": False}})
-        self.assertFalse((ROOT / ".codex").exists())
+        self.assertEqual(
+            config,
+            {
+                "approval_policy": "on-request",
+                "sandbox_mode": "workspace-write",
+                "sandbox_workspace_write": {"network_access": False},
+            },
+        )
+        check_distribution(ROOT)
 
     def run_guard(self, raw):
-        return subprocess.run([sys.executable, "-I", "-B", str(GUARD)], input=raw,
-                              capture_output=True, check=True, timeout=3)
+        return subprocess.run(
+            [sys.executable, "-I", "-B", str(GUARD)],
+            env=git_environment(ROOT),
+            input=raw,
+            capture_output=True,
+            check=True,
+            timeout=3,
+        )
 
     def assert_denies(self, result):
         self.assertEqual(result.stderr, b"")
@@ -66,23 +126,27 @@ class DefaultsTests(unittest.TestCase):
 
     def test_hook_example_invocation_from_subdirectory_with_spaces(self):
         config = json.loads((ROOT / "examples/hooks.example.json").read_text())
-        choice, = config["hooks"]["PreToolUse"]
+        (choice,) = config["hooks"]["PreToolUse"]
         self.assertEqual(choice["matcher"], "Bash")
-        handler, = choice["hooks"]
+        (handler,) = choice["hooks"]
         self.assertEqual(handler["type"], "command")
         with tempfile.TemporaryDirectory(prefix="synthetic repo ") as directory:
             repo = Path(directory)
-            subprocess.run(["git", "init", "--quiet", str(repo)], check=True, timeout=3)
+            git(repo, "init", "--quiet", "--template=")
             script = repo / ".codex/hooks/git_guard.py"
             script.parent.mkdir(parents=True)
             script.write_bytes(GUARD.read_bytes())
             nested = repo / "nested"
             nested.mkdir()
-            env = {**os.environ, "PATH": str(Path(sys.executable).parent) + os.pathsep +
-                   os.environ.get("PATH", "")}
-            result = subprocess.run(["/bin/sh", "-c", handler["command"]], cwd=nested,
-                                    env=env, input=payload("git reset --hard"),
-                                    capture_output=True, check=True, timeout=5)
+            result = subprocess.run(
+                ["/bin/sh", "-c", handler["command"]],
+                cwd=nested,
+                env=git_environment(repo),
+                input=payload("git reset --hard"),
+                capture_output=True,
+                check=True,
+                timeout=5,
+            )
             self.assert_denies(result)
 
 
