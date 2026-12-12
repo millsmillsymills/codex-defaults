@@ -29,11 +29,19 @@ block execution. Use sandbox controls and repository protections for policy.
 
 ## Validate without Codex or a provider
 
-With Python 3.11+, Git, and a POSIX shell:
+From the root of a Git checkout, use Python 3.11+, Git and a POSIX shell.
 
 ```sh
 python3 -I -B -m unittest discover -s tests -v
+python3 -I -B tests/_check_examples.py
 ```
+
+The advisory workflow runs both commands on pull requests and pushes to
+`main`. The second run requires a passing result for each of the six starter
+examples. Missing or skipped examples fail that check.
+
+Keep `.codex` out of the index and `HEAD`. The tests check tracked paths
+in both places and leave untracked local settings alone.
 
 The tests check the examples and replay synthetic hook payloads, including
 one command-hook invocation in a disposable local Git repository. They do not
