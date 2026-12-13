@@ -19,13 +19,14 @@ existing hook file or preapprove a hook you have not reviewed. The example
 uses Python 3 and Git on a POSIX shell. Use Codex's normal hook trust controls.
 
 The hook returns an explicit denial for directly tokenized `git reset --hard`
-and `git clean` with a supported force flag. It conservatively denies force
-even if a dry-run flag is also present; use `git clean -nd` to preview. The hook
-executes none of the submitted commands and stores no requests or output.
-Its text parsing is not a shell interpreter. This example does not cover
-wrappers, Git global options, aliases, composite commands, other tool or
-execution paths, or changes outside Codex. A failed or untrusted hook may not
-block execution. Use sandbox controls and repository protections for policy.
+and `git clean` with a supported force flag, including Git's long-option
+abbreviations. It conservatively denies force even if a dry-run flag is also
+present; use `git clean -nd` to preview. The hook executes none of the submitted
+commands and stores no requests or output. Its text parsing is not a shell
+interpreter. This example does not cover wrappers, Git global options, aliases,
+composite commands, other tool or execution paths, or changes outside Codex. A
+failed or untrusted hook may not block execution. Use sandbox controls and
+repository protections for policy.
 
 ## Validate without Codex or a provider
 

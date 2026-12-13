@@ -14,6 +14,10 @@ DIRECT_GIT = re.compile(r"^[ \t]*(?:/[^\s'\";&|]+/)?git(?:[ \t]|$)")
 CLEAN_SHORT_FLAGS = re.compile(r"-[dfinqxX]+")
 
 
+def matches_long_option(arg, option):
+    return len(arg) > 2 and arg.startswith("--") and option.startswith(arg)
+
+
 def reason(command):
     try:
         args = shlex.split(command, comments=False, posix=True)
@@ -25,10 +29,13 @@ def reason(command):
     opts = args[2:]
     if "--" in opts:
         opts = opts[:opts.index("--")]
-    if args[1] == "reset" and "--hard" in opts:
+    if args[1] == "reset" and any(
+        matches_long_option(opt, "--hard") for opt in opts
+    ):
         return DENY_RESET
     if args[1] == "clean" and any(
-        opt == "--force" or (CLEAN_SHORT_FLAGS.fullmatch(opt) and "f" in opt)
+        matches_long_option(opt, "--force")
+        or (CLEAN_SHORT_FLAGS.fullmatch(opt) and "f" in opt)
         for opt in opts
     ):
         return DENY_CLEAN
