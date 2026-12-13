@@ -101,8 +101,9 @@ class DefaultsTests(unittest.TestCase):
     def test_direct_destructive_commands_deny_without_echo(self):
         marker = "synthetic-do-not-log"
         for cmd in [f"git reset --hard {marker}", "git reset HEAD --hard",
-                    "/usr/bin/git reset '--hard' HEAD", "git clean -fdx",
-                    "git clean --force", "git clean -nf"]:
+                    "/usr/bin/git reset '--hard' HEAD", "git reset --har HEAD",
+                    "git reset --h HEAD", "git clean -fdx", "git clean --force",
+                    "git clean --for -dx", "git clean --f -dx", "git clean -nf"]:
             with self.subTest(cmd=cmd):
                 result = self.run_guard(payload(cmd))
                 self.assert_denies(result)
