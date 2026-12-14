@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel) || exit 2; exec python3 \"$root/.codex/hooks/git_guard.py\"",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) || { echo 'Git guard: not inside a Git repository. Use this hook only from a repository .codex/hooks.json, not ~/.codex/hooks.json.' >&2; exit 2; }; command -v python3 >/dev/null 2>&1 || { echo 'Git guard: python3 is not on the PATH Codex gives hooks.' >&2; exit 2; }; exec python3 \"$root/.codex/hooks/git_guard.py\"",
             "timeout": 5
           }
         ]
