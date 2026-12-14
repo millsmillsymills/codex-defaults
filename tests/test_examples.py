@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -152,6 +153,43 @@ class DefaultsTests(unittest.TestCase):
                 timeout=5,
             )
             self.assert_denies(result)
+
+    def run_handler_command(self, cwd, env):
+        config = json.loads((ROOT / "examples/hooks.example.json").read_text())
+        (handler,) = config["hooks"]["PreToolUse"][0]["hooks"]
+        return subprocess.run(
+            ["/bin/sh", "-c", handler["command"]],
+            cwd=cwd,
+            env=env,
+            input=payload("git status"),
+            capture_output=True,
+            check=False,
+            timeout=5,
+        )
+
+    def test_hook_example_outside_a_repository_blocks_with_a_reason(self):
+        with tempfile.TemporaryDirectory(prefix="synthetic downloads ") as directory:
+            plain = Path(directory)
+            result = self.run_handler_command(plain, git_environment(plain))
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, b"")
+        self.assertIn(b"not inside a Git repository", result.stderr)
+        self.assertIn(b"~/.codex/hooks.json", result.stderr)
+
+    def test_hook_example_without_python3_names_it_instead_of_exiting_127(self):
+        with tempfile.TemporaryDirectory(prefix="synthetic repo ") as directory:
+            repo = Path(directory)
+            git(repo, "init", "--quiet", "--template=")
+            tools = repo / "tools"
+            tools.mkdir()
+            real_git = shutil.which("git")
+            self.assertIsNotNone(real_git)
+            (tools / "git").symlink_to(real_git)
+            env = git_environment(repo) | {"PATH": str(tools)}
+            result = self.run_handler_command(repo, env)
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, b"")
+        self.assertIn(b"python3 is not on the PATH", result.stderr)
 
 
 if __name__ == "__main__":

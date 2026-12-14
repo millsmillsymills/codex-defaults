@@ -23,5 +23,5 @@ jobs:
           persist-credentials: false
       - name: Run offline tests
         run: python3 -I -B -m unittest discover -s tests -v
-      - name: Check that all six starter examples pass
+      - name: Check that all eight starter examples pass
         run: python3 -I -B tests/_check_examples.py

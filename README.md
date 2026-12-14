@@ -18,6 +18,12 @@ Review the example and script first. In a trusted repository, copy
 existing hook file or preapprove a hook you have not reviewed. The example
 uses Python 3 and Git on a POSIX shell. Use Codex's normal hook trust controls.
 
+The example is project-level only. Codex runs hooks from the session's working
+directory, so a copy in `~/.codex/hooks.json` would run in folders that are not
+repositories. There the command blocks with a message saying so, rather than
+failing with `git`'s error. If Codex's hook `PATH` has no `python3`, it also
+blocks and names `python3`, rather than exiting 127 (command not found).
+
 The hook returns an explicit denial for directly tokenized `git reset --hard`
 and `git clean` with a supported force flag, including Git's long-option
 abbreviations. It conservatively denies force even if a dry-run flag is also
@@ -38,7 +44,7 @@ python3 -I -B tests/_check_examples.py
 ```
 
 The advisory workflow runs both commands on pull requests and pushes to
-`main`. The second run requires a passing result for each of the six starter
+`main`. The second run requires a passing result for each of the eight starter
 examples. Missing or skipped examples fail that check.
 
 Keep `.codex` out of the index and `HEAD`. The tests check tracked paths

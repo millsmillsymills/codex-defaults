@@ -9,6 +9,8 @@ class ExampleResult(unittest.TextTestResult):
         self.missing = {
             "test_examples.DefaultsTests.test_direct_destructive_commands_deny_without_echo",
             "test_examples.DefaultsTests.test_hook_example_invocation_from_subdirectory_with_spaces",
+            "test_examples.DefaultsTests.test_hook_example_outside_a_repository_blocks_with_a_reason",
+            "test_examples.DefaultsTests.test_hook_example_without_python3_names_it_instead_of_exiting_127",
             "test_examples.DefaultsTests.test_malformed_input_denies_without_echoing",
             "test_examples.DefaultsTests.test_ordinary_commands_produce_no_decision",
             "test_examples.DefaultsTests.test_other_tool_type_is_not_interpreted_as_shell",
